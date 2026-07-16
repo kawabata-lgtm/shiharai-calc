@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月々お支払いシミュレーター</title>
+<style>
+  :root {
+    --ink: #1b2430;
+    --ink-soft: #4a5568;
+    --ink-faint: #8a94a3;
+    --paper: #f5f7f8;
+    --card: #ffffff;
+    --line: #dde3e8;
+    --accent: #186b54;
+    --accent-ink: #ffffff;
+    --accent-soft: #e7f1ed;
+    --warn-ink: #7a5510;
+    --warn-bg: #fdf4e0;
+    --warn-line: #ecd9a8;
+    --err: #b23a3a;
+    --focus: #186b54;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e8ecf0;
+      --ink-soft: #aab4c0;
+      --ink-faint: #717d8c;
+      --paper: #14181e;
+      --card: #1d232b;
+      --line: #323a45;
+      --accent: #3fa183;
+      --accent-ink: #0c1210;
+      --accent-soft: #1e2f29;
+      --warn-ink: #e3bb6a;
+      --warn-bg: #26200f;
+      --warn-line: #4a3d1c;
+      --err: #e08585;
+      --focus: #3fa183;
+    }
+  }
+  :root[data-theme="light"] {
+    --ink: #1b2430;
+    --ink-soft: #4a5568;
+    --ink-faint: #8a94a3;
+    --paper: #f5f7f8;
+    --card: #ffffff;
+    --line: #dde3e8;
+    --accent: #186b54;
+    --accent-ink: #ffffff;
+    --accent-soft: #e7f1ed;
+    --warn-ink: #7a5510;
+    --warn-bg: #fdf4e0;
+    --warn-line: #ecd9a8;
+    --err: #b23a3a;
+    --focus: #186b54;
+  }
+  :root[data-theme="dark"] {
+    --ink: #e8ecf0;
+    --ink-soft: #aab4c0;
+    --ink-faint: #717d8c;
+    --paper: #14181e;
+    --card: #1d232b;
+    --line: #323a45;
+    --accent: #3fa183;
+    --accent-ink: #0c1210;
+    --accent-soft: #1e2f29;
+    --warn-ink: #e3bb6a;
+    --warn-bg: #26200f;
+    --warn-line: #4a3d1c;
+    --err: #e08585;
+    --focus: #3fa183;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: 0.02em;
+    text-wrap: balance;
+  }
+  header p {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+  .add-btn {
+    padding: 10px 16px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accent-ink);
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .add-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* 比較ボード：横並び・狭い画面は横スワイプ */
+  .board {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(300px, 1fr);
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+  }
+  .board:has(.pattern:only-child) { grid-auto-columns: minmax(300px, 640px); }
+  .pattern {
+    scroll-snap-align: start;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .pat-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .pat-chip {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 6px;
+    padding: 3px 10px;
+  }
+  .pat-close {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-faint);
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .sec { display: flex; flex-direction: column; gap: 8px; }
+  .sec-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sec-title h2 { font-size: 0.85rem; font-weight: 700; margin: 0; }
+  .sec-title .note { font-size: 0.68rem; color: var(--ink-faint); text-align: right; }
+
+  /* プラン選択 */
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .plans label {
+    position: relative;
+    display: block;
+    text-align: center;
+    padding: 9px 2px 7px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    cursor: pointer;
+  }
+  .plans input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .plans .p-amt {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+  .plans .p-amt small { font-size: 0.7rem; font-weight: 600; color: var(--ink-soft); }
+  .plans label:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .plans label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .field label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    letter-spacing: 0.04em;
+  }
+  .yen-input { position: relative; }
+  .yen-input input {
+    width: 100%;
+    padding: 9px 34px 9px 10px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .yen-input::after {
+    content: "円";
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.8rem;
+    color: var(--ink-faint);
+    pointer-events: none;
+  }
+  select, .rates input {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 0.92rem;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rate-hint { font-size: 0.7rem; color: var(--ink-faint); }
+  .rate-hint b { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .over-err { font-size: 0.75rem; font-weight: 700; color: var(--err); }
+
+  /* 信販：自動計算表示 */
+  .fig-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 10px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .fig-row + .fig-row { margin-top: 6px; }
+  .fig-row .fig-label { font-size: 0.72rem; font-weight: 600; color: var(--ink-soft); }
+  .fig-row .fig-val { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fig-row .fig-val small { font-size: 0.7rem; font-weight: 500; color: var(--ink-soft); }
+  .fig-row.keiyaku { background: var(--accent-soft); border-color: var(--accent); }
+  .fig-row.keiyaku .fig-label { color: var(--accent); }
+  .fig-row.keiyaku .fig-val { font-size: 1.15rem; font-weight: 800; }
+
+  /* 結果 */
+  .result {
+    margin-top: auto;
+    border-top: 2px solid var(--accent);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .result .cap {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  .result .sub { font-size: 0.72rem; color: var(--ink-soft); }
+
+  .mini-rows { display: flex; flex-direction: column; }
+  .mini-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8rem;
+  }
+  .mini-row:last-child { border-bottom: none; }
+  .mini-row .m-label { font-weight: 700; }
+  .mini-row .m-label .detail { display: block; font-size: 0.68rem; font-weight: 400; color: var(--ink-soft); }
+  .mini-row .m-val { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; font-weight: 600; }
+  .mini-row .m-val .detail { display: block; font-size: 0.68rem; font-weight: 400; color: var(--ink-soft); }
+
+  .seg {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+  }
+  .seg + .seg { margin-top: 6px; }
+  .seg .when { font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+  .seg .amt { font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .seg .amt small { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); }
+  .seg.lump { background: var(--paper); border: 1px solid var(--line); }
+  .seg.lump .when { color: var(--ink-soft); }
+
+  .empty { color: var(--ink-faint); font-size: 0.8rem; padding: 6px 0; }
+
+  .disclaimer {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.8rem;
+    color: var(--warn-ink);
+    line-height: 1.7;
+  }
+  .disclaimer b { font-weight: 700; }
+
+  details.settings { border: 1px solid var(--line); border-radius: 10px; background: var(--card); max-width: 640px; }
+  details.settings summary {
+    cursor: pointer;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--ink-soft);
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  details.settings summary::-webkit-details-marker { display: none; }
+  details.settings summary::after { content: "＋"; color: var(--ink-faint); }
+  details.settings[open] summary::after { content: "－"; }
+  .settings-body { padding: 0 16px 16px; }
+  .settings-body p { font-size: 0.75rem; color: var(--ink-faint); margin: 0 0 10px; }
+  .settings-body h4 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--ink-soft);
+    margin: 16px 0 8px;
+    letter-spacing: 0.04em;
+  }
+  .settings-body h4:first-of-type { margin-top: 0; }
+  .rates { display: flex; flex-direction: column; gap: 8px; }
+  .rates .rate-row {
+    display: grid;
+    grid-template-columns: 1fr 110px;
+    gap: 8px;
+    align-items: center;
+  }
+  .rates .rate-row span { font-size: 0.85rem; }
+  .rates .rate-row .pct { position: relative; }
+  .rates .rate-row .pct input {
+    text-align: right;
+    padding-right: 30px;
+    font-variant-numeric: tabular-nums;
+  }
+  .rates .rate-row .pct::after {
+    content: "％";
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.75rem;
+    color: var(--ink-faint);
+    pointer-events: none;
+  }
+  .rates .rate-row.three { grid-template-columns: 1fr 92px 80px; }
+  .rates .rate-row .pct.cnt::after { content: "回"; }
+  .rates .rate-head {
+    display: grid;
+    grid-template-columns: 1fr 92px 80px;
+    gap: 8px;
+    font-size: 0.68rem;
+    color: var(--ink-faint);
+    letter-spacing: 0.04em;
+  }
+  .rates .rate-head span:not(:first-child) { text-align: right; padding-right: 10px; }
+  .reset-btn {
+    margin-top: 12px;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <div class="topbar">
+    <header>
+      <h1>月々お支払いシミュレーター</h1>
+      <p>プランを選び、現金とカードの金額を入力すると、残りは自動的に信販になります。パターンを並べて比較できます。</p>
+    </header>
+    <button type="button" class="add-btn" id="addPattern">＋ 比較パターンを追加</button>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="disclaimer">
+    <b>※ 本シミュレーションはあくまで目安です。</b><br>
+    実際のお支払い額・手数料・契約金額は、各カード会社・信販会社の契約条件や締め日等により異なります。正確な金額は必ずご自身で各社の資料・明細にてご確認ください。
+  </div>
+
+  <details class="settings">
+    <summary>料率設定（カード・信販）</summary>
+    <div class="settings-body">
+      <h4>カード会社の実質年率・分割上限</h4>
+      <p>分割払いの実質年率（％）と分割回数の上限です。各社の公表値を初期値にしていますが、目安のため実際の条件をご確認のうえ必要に応じて修正してください。変更はこの端末に保存されます。</p>
+      <div class="rates" id="ratesList"></div>
+      <h4>信販（加盟店負担型）の換算条件</h4>
+      <p>信販契約金額 ＝ 残額 × 旧手取り率 ÷（100％ − 保証金 − 分割手数料率×回数）で計算します。</p>
+      <div class="rates" id="shinpanRates"></div>
+      <button type="button" class="reset-btn" id="resetRates">初期値に戻す</button>
+    </div>
+  </details>
+</div>
+
+<script>
+  // maxN: 各社の分割上限回数（公表情報ベースの目安。設定から変更可）
+  // 楽天=36 / 三井住友=36(30・36回は利用20万円以上の条件付き) / JCB=60 / イオン=60 / セゾン=36
+  const DEFAULT_COMPANIES = [
+    { id: "rakuten",    name: "楽天カード",       apr: 15.00, maxN: 36 },
+    { id: "smcc",       name: "三井住友カード",   apr: 14.75, maxN: 36 },
+    { id: "jcb",        name: "JCBカード",        apr: 15.00, maxN: 60 },
+    { id: "mufg",       name: "三菱UFJカード",    apr: 15.00, maxN: 24 },
+    { id: "aeon",       name: "イオンカード",     apr: 12.42, maxN: 60 },
+    { id: "epos",       name: "エポスカード",     apr: 15.00, maxN: 36 },
+    { id: "saison",     name: "セゾンカード",     apr: 15.00, maxN: 36 },
+    { id: "dcard",      name: "dカード",          apr: 15.00, maxN: 24 },
+    { id: "aupay",      name: "au PAYカード",     apr: 14.95, maxN: 24 },
+    { id: "other",      name: "その他（要確認）", apr: 15.00, maxN: 60 },
+  ];
+  const ALL_COUNTS = [1, 2, 3, 5, 6, 10, 12, 15, 18, 20, 24, 30, 36, 48, 60];
+  const SHINPAN_COUNTS = [12, 24, 36, 48, 60];
+  const PLANS = [660000, 990000, 1320000];
+  // 信販換算の初期値（変更前後の明細より）：
+  // 旧顧客負担型の手取り率90％、加盟店負担型は 0.80％×回数＋保証金5％
+  const DEFAULT_SHINPAN = [
+    { id: "oldRate",  name: "旧手取り率（顧客負担型）", val: 90.0 },
+    { id: "perTerm",  name: "分割手数料率（1回あたり）", val: 0.80 },
+    { id: "hoshokin", name: "営業保証金",               val: 5.0 },
+  ];
+  const STORE_KEY = "shiharai-calc-rates-v3";
+  const MAX_PATTERNS = 3;
+
+  function loadStore() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); }
+    catch { return {}; }
+  }
+  function buildState() {
+    const saved = loadStore();
+    return {
+      companies: DEFAULT_COMPANIES.map(c => ({
+        ...c,
+        apr: typeof saved["c_" + c.id] === "number" ? saved["c_" + c.id] : c.apr,
+        maxN: typeof saved["n_" + c.id] === "number" ? saved["n_" + c.id] : c.maxN,
+      })),
+      shinpan: DEFAULT_SHINPAN.map(s => ({ ...s, val: typeof saved["s_" + s.id] === "number" ? saved["s_" + s.id] : s.val })),
+    };
+  }
+  function saveStore() {
+    const out = {};
+    state.companies.forEach(c => { out["c_" + c.id] = c.apr; out["n_" + c.id] = c.maxN; });
+    state.shinpan.forEach(s => { out["s_" + s.id] = s.val; });
+    localStorage.setItem(STORE_KEY, JSON.stringify(out));
+  }
+  let state = buildState();
+
+  const $ = id => document.getElementById(id);
+  const yen = n => n.toLocaleString("ja-JP");
+
+  function parseAmtStr(v) {
+    const n = parseInt(String(v).replace(/[^0-9]/g, ""), 10);
+    return isNaN(n) ? 0 : n;
+  }
+
+  // ---- 計算 ----
+  function cardCalc(P, apr, n) {
+    if (P <= 0) return null;
+    if (n <= 2 || apr <= 0) {
+      const m = Math.ceil(P / n);
+      return { monthly: m, total: P, fee: 0, n };
+    }
+    const i = apr / 100 / 12;
+    const monthly = Math.round(P * i / (1 - Math.pow(1 + i, -n)));
+    const total = monthly * n;
+    return { monthly, total, fee: total - P, n };
+  }
+  function shinpanParam(id) { return state.shinpan.find(s => s.id === id).val; }
+  // 信販：残額 → 加盟店負担型の契約金額（=ROUNDUP(残額×旧手取り率÷手取り率,0)）
+  function shinpanCalc(zangaku, n) {
+    if (zangaku <= 0) return null;
+    const torikeRate = (100 - shinpanParam("hoshokin") - shinpanParam("perTerm") * n) / 100;
+    if (torikeRate <= 0) return null;
+    const keiyaku = Math.ceil(zangaku * (shinpanParam("oldRate") / 100) / torikeRate);
+    const monthly = Math.floor(keiyaku / n);
+    const first = keiyaku - monthly * (n - 1);
+    return { keiyaku, monthly, first, n, torikeRate };
+  }
+
+  // ---- パターン ----
+  const patterns = [];
+  let patternSeq = 0;
+
+  function createPattern(init) {
+    const p = {
+      id: ++patternSeq,
+      plan: init ? init.plan : 990000,
+      cash: init ? init.cash : 0,
+      cardAmt: init ? init.cardAmt : 0,
+      compId: init ? init.compId : state.companies[0].id,
+      cardN: init ? init.cardN : 24,
+      shinpanN: init ? init.shinpanN : 48,
+      el: null, refs: {},
+    };
+    const root = document.createElement("section");
+    root.className = "pattern";
+    const planName = "plan_" + p.id;
+    root.innerHTML = `
+      <div class="pat-head">
+        <span class="pat-chip"></span>
+        <button type="button" class="pat-close" aria-label="このパターンを削除" title="このパターンを削除">✕</button>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><h2>プラン（合計金額）</h2></div>
+        <div class="plans">
+          ${PLANS.map(v => `
+            <label><input type="radio" name="${planName}" value="${v}"${v === p.plan ? " checked" : ""}>
+            <span class="p-amt">${v / 10000}<small>万円</small></span></label>`).join("")}
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><h2>現金</h2><span class="note">その場一括・手数料なし</span></div>
+        <div class="field">
+          <div class="yen-input"><input class="in-cash" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="現金の金額"></div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><h2>クレジットカード</h2><span class="note">一括決済 → 後から分割</span></div>
+        <div class="field">
+          <div class="yen-input"><input class="in-card" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="クレジットカードの金額"></div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>カード会社</label>
+            <select class="in-comp"></select>
+          </div>
+          <div class="field">
+            <label>分割回数</label>
+            <select class="in-cardn"></select>
+          </div>
+        </div>
+        <div class="rate-hint card-hint"></div>
+        <div class="over-err" hidden>現金とカードの合計がプラン金額を超えています。</div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title"><h2>信販会社（残額）</h2><span class="note">加盟店負担型・手数料なし</span></div>
+        <div>
+          <div class="fig-row"><span class="fig-label">信販に回る残額</span><span class="fig-val f-zangaku">－</span></div>
+          <div class="fig-row keiyaku"><span class="fig-label">信販契約金額（加盟店負担型）</span><span class="fig-val f-keiyaku">－</span></div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>支払回数</label>
+            <select class="in-shinpann">${SHINPAN_COUNTS.map(n => `<option value="${n}"${n === p.shinpanN ? " selected" : ""}>${n}回</option>`).join("")}</select>
+          </div>
+          <div></div>
+        </div>
+        <div class="rate-hint shinpan-hint"></div>
+      </div>
+
+      <div class="result">
+        <span class="cap">毎月のお支払い目安</span>
+        <div class="r-segs"></div>
+        <div class="r-body"></div>
+        <span class="sub r-sub"></span>
+      </div>
+    `;
+    p.el = root;
+    const q = sel => root.querySelector(sel);
+    p.refs = {
+      chip: q(".pat-chip"), close: q(".pat-close"),
+      cash: q(".in-cash"), cardAmt: q(".in-card"),
+      comp: q(".in-comp"), cardN: q(".in-cardn"), shinpanN: q(".in-shinpann"),
+      cardHint: q(".card-hint"), overErr: q(".over-err"),
+      zangaku: q(".f-zangaku"), keiyaku: q(".f-keiyaku"), shinpanHint: q(".shinpan-hint"),
+      segs: q(".r-segs"), sub: q(".r-sub"), body: q(".r-body"),
+    };
+
+    if (p.cash) p.refs.cash.value = yen(p.cash);
+    if (p.cardAmt) p.refs.cardAmt.value = yen(p.cardAmt);
+
+    // events
+    p.refs.cash.addEventListener("input", () => {
+      p.cash = parseAmtStr(p.refs.cash.value);
+      p.refs.cash.value = p.cash ? yen(p.cash) : "";
+      renderPattern(p);
+    });
+    p.refs.cardAmt.addEventListener("input", () => {
+      p.cardAmt = parseAmtStr(p.refs.cardAmt.value);
+      p.refs.cardAmt.value = p.cardAmt ? yen(p.cardAmt) : "";
+      renderPattern(p);
+    });
+    root.querySelectorAll(`input[name="${planName}"]`).forEach(r =>
+      r.addEventListener("change", () => { p.plan = parseInt(r.value, 10); renderPattern(p); }));
+    p.refs.comp.addEventListener("change", () => {
+      p.compId = p.refs.comp.value;
+      buildCardNOptions(p);
+      renderPattern(p);
+    });
+    p.refs.cardN.addEventListener("change", () => { p.cardN = parseInt(p.refs.cardN.value, 10); renderPattern(p); });
+    p.refs.shinpanN.addEventListener("change", () => { p.shinpanN = parseInt(p.refs.shinpanN.value, 10); renderPattern(p); });
+    p.refs.close.addEventListener("click", () => removePattern(p));
+
+    buildCompanyOptions(p);
+    buildCardNOptions(p);
+    return p;
+  }
+
+  function buildCompanyOptions(p) {
+    p.refs.comp.innerHTML = "";
+    state.companies.forEach(c => {
+      const o = document.createElement("option");
+      o.value = c.id;
+      o.textContent = c.name;
+      p.refs.comp.appendChild(o);
+    });
+    if (!state.companies.some(c => c.id === p.compId)) p.compId = state.companies[0].id;
+    p.refs.comp.value = p.compId;
+  }
+  function buildCardNOptions(p) {
+    const comp = state.companies.find(c => c.id === p.compId) || state.companies[0];
+    const counts = ALL_COUNTS.filter(n => n <= comp.maxN);
+    p.refs.cardN.innerHTML = "";
+    counts.forEach(n => {
+      const o = document.createElement("option");
+      o.value = n;
+      o.textContent = n === 1 ? "1回（一括のまま）" : n + "回";
+      p.refs.cardN.appendChild(o);
+    });
+    if (!counts.includes(p.cardN)) p.cardN = Math.min(24, comp.maxN);
+    p.refs.cardN.value = p.cardN;
+  }
+
+  function renderPattern(p) {
+    const comp = state.companies.find(c => c.id === p.compId) || state.companies[0];
+    const smccNote = comp.id === "smcc" && p.cardN >= 30 ? "※三井住友の30・36回は利用20万円以上が条件" : "";
+    p.refs.cardHint.innerHTML =
+      p.cardN <= 2
+        ? `1回・2回払いは手数料なしで計算します。<b>${comp.name}</b> の分割上限は${comp.maxN}回です。`
+        : `<b>${comp.name}</b> 実質年率 <b>${comp.apr.toFixed(2)}％</b>・分割上限${comp.maxN}回 ${smccNote}`;
+
+    const over = p.cash + p.cardAmt > p.plan;
+    p.refs.overErr.hidden = !over;
+
+    const zangaku = over ? 0 : p.plan - p.cash - p.cardAmt;
+    const card = cardCalc(p.cardAmt, comp.apr, p.cardN);
+    const shinpan = shinpanCalc(zangaku, p.shinpanN);
+
+    p.refs.zangaku.innerHTML = zangaku > 0 ? `${yen(zangaku)}<small> 円</small>` : "－";
+    p.refs.keiyaku.innerHTML = shinpan ? `${yen(shinpan.keiyaku)}<small> 円</small>` : "－";
+    p.refs.shinpanHint.innerHTML = shinpan
+      ? `換算：残額 × ${shinpanParam("oldRate").toFixed(1)}％ ÷ ${(shinpan.torikeRate * 100).toFixed(1)}％（${p.shinpanN}回・加盟店負担型）`
+      : "";
+
+    if (over) {
+      p.refs.segs.innerHTML = "";
+      p.refs.sub.textContent = "";
+      p.refs.body.innerHTML = '<p class="empty">現金とカードの合計がプラン金額を超えています。</p>';
+      return;
+    }
+
+    const cardM = card && p.cardN > 1 ? card.monthly : 0;
+    const shinpanM = shinpan ? shinpan.monthly : 0;
+    const firstSeg = cardM + shinpanM;
+    const cardMonths = cardM ? p.cardN : 0;
+    const shinpanMonths = shinpan ? p.shinpanN : 0;
+    const maxMonths = Math.max(cardMonths, shinpanMonths);
+    const customerTotal = p.cash + (card ? card.total : 0) + (shinpan ? shinpan.keiyaku : 0);
+
+    // 期間ごとの月々をメイン表示にする
+    let segsHtml = "";
+    if (firstSeg) {
+      if (cardM && shinpanM && cardMonths !== shinpanMonths) {
+        const shorter = Math.min(cardMonths, shinpanMonths);
+        const longer = Math.max(cardMonths, shinpanMonths);
+        const later = cardMonths > shinpanMonths ? cardM : shinpanM;
+        segsHtml =
+          `<div class="seg"><span class="when">1〜${shorter}か月目</span><span class="amt">約 ${yen(firstSeg)}<small> 円／月</small></span></div>` +
+          `<div class="seg"><span class="when">${shorter + 1}〜${longer}か月目</span><span class="amt">約 ${yen(later)}<small> 円／月</small></span></div>`;
+      } else {
+        segsHtml = `<div class="seg"><span class="when">1〜${maxMonths}か月目</span><span class="amt">約 ${yen(firstSeg)}<small> 円／月</small></span></div>`;
+      }
+      p.refs.sub.textContent = `お支払い期間：${maxMonths}か月　／　お支払い総額：約${yen(customerTotal)}円`;
+    } else if (customerTotal) {
+      segsHtml = `<div class="seg lump"><span class="when">月々のお支払いなし（全額一括）</span></div>`;
+      p.refs.sub.textContent = `お支払い総額：${yen(customerTotal)}円`;
+    } else {
+      p.refs.sub.textContent = "";
+    }
+    p.refs.segs.innerHTML = segsHtml;
+
+    let html = '<div class="mini-rows">';
+    if (p.cash) {
+      html += `<div class="mini-row"><span class="m-label">現金<span class="detail">ご契約時に一括</span></span><span class="m-val">${yen(p.cash)}円</span></div>`;
+    }
+    if (card) {
+      const detail = p.cardN <= 1
+        ? "一括払い"
+        : `${comp.name}・${p.cardN}回${card.fee ? `／手数料 約${yen(card.fee)}円` : "（手数料なし）"}`;
+      const val = p.cardN <= 1
+        ? `一括 ${yen(p.cardAmt)}円`
+        : `約 ${yen(card.monthly)}円 ×${p.cardN}回<span class="detail">総額 約${yen(card.total)}円</span>`;
+      html += `<div class="mini-row"><span class="m-label">カード<span class="detail">${detail}</span></span><span class="m-val">${val}</span></div>`;
+    }
+    if (shinpan) {
+      html += `<div class="mini-row"><span class="m-label">信販<span class="detail">契約 ${yen(shinpan.keiyaku)}円・${p.shinpanN}回${shinpan.first !== shinpan.monthly ? `／初回のみ ${yen(shinpan.first)}円` : ""}</span></span><span class="m-val">${yen(shinpan.monthly)}円 ×${p.shinpanN}回</span></div>`;
+    }
+    html += "</div>";
+
+    if (!p.cash && !card && !shinpan) {
+      html = '<p class="empty">金額を入力すると、ここに結果が表示されます。</p>';
+    }
+    p.refs.body.innerHTML = html;
+  }
+
+  function refreshChips() {
+    const letters = ["A", "B", "C"];
+    patterns.forEach((p, i) => {
+      p.refs.chip.textContent = "パターン " + letters[i];
+      p.refs.close.hidden = patterns.length <= 1;
+    });
+    $("addPattern").disabled = patterns.length >= MAX_PATTERNS;
+  }
+  function addPattern(copyFrom) {
+    if (patterns.length >= MAX_PATTERNS) return;
+    const p = createPattern(copyFrom);
+    patterns.push(p);
+    $("board").appendChild(p.el);
+    refreshChips();
+    renderPattern(p);
+    if (p.el.scrollIntoView) p.el.scrollIntoView({ behavior: "smooth", inline: "end", block: "nearest" });
+  }
+  function removePattern(p) {
+    if (patterns.length <= 1) return;
+    const i = patterns.indexOf(p);
+    if (i >= 0) patterns.splice(i, 1);
+    p.el.remove();
+    refreshChips();
+  }
+  $("addPattern").addEventListener("click", () => {
+    const last = patterns[patterns.length - 1];
+    addPattern(last ? { plan: last.plan, cash: last.cash, cardAmt: last.cardAmt, compId: last.compId, cardN: last.cardN, shinpanN: last.shinpanN } : null);
+  });
+
+  function renderAll() { patterns.forEach(renderPattern); }
+
+  // ---- 設定UI ----
+  function pctRow(labelText, value, onChange, aria) {
+    const row = document.createElement("div");
+    row.className = "rate-row";
+    const label = document.createElement("span");
+    label.textContent = labelText;
+    const wrap = document.createElement("div");
+    wrap.className = "pct";
+    const input = document.createElement("input");
+    input.inputMode = "decimal";
+    input.value = value.toFixed(2);
+    input.setAttribute("aria-label", aria);
+    input.addEventListener("change", () => { onChange(input); renderAll(); });
+    wrap.appendChild(input);
+    row.appendChild(label);
+    row.appendChild(wrap);
+    return row;
+  }
+  function buildSettingsUI() {
+    const list = $("ratesList");
+    list.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "rate-head";
+    head.innerHTML = "<span></span><span>実質年率</span><span>分割上限</span>";
+    list.appendChild(head);
+    state.companies.forEach(c => {
+      const row = pctRow(c.name, c.apr, input => {
+        const v = parseFloat(input.value);
+        if (!isNaN(v) && v >= 0 && v <= 30) { c.apr = v; saveStore(); }
+        input.value = c.apr.toFixed(2);
+      }, c.name + " の実質年率");
+      row.classList.add("three");
+      const wrap = document.createElement("div");
+      wrap.className = "pct cnt";
+      const nInput = document.createElement("input");
+      nInput.inputMode = "numeric";
+      nInput.value = c.maxN;
+      nInput.setAttribute("aria-label", c.name + " の分割上限回数");
+      nInput.addEventListener("change", () => {
+        const v = parseInt(nInput.value, 10);
+        if (!isNaN(v) && v >= 1 && v <= 60) { c.maxN = v; saveStore(); }
+        nInput.value = c.maxN;
+        patterns.forEach(buildCardNOptions);
+        renderAll();
+      });
+      wrap.appendChild(nInput);
+      row.appendChild(wrap);
+      list.appendChild(row);
+    });
+
+    const sList = $("shinpanRates");
+    sList.innerHTML = "";
+    state.shinpan.forEach(s => {
+      sList.appendChild(pctRow(s.name, s.val, input => {
+        const v = parseFloat(input.value);
+        if (!isNaN(v) && v >= 0 && v <= 100) { s.val = v; saveStore(); }
+        input.value = s.val.toFixed(2);
+      }, s.name));
+    });
+  }
+  buildSettingsUI();
+
+  $("resetRates").addEventListener("click", () => {
+    localStorage.removeItem(STORE_KEY);
+    state = buildState();
+    buildSettingsUI();
+    patterns.forEach(p => { buildCompanyOptions(p); buildCardNOptions(p); });
+    renderAll();
+  });
+
+  addPattern(null);
+</script>
+
+</body>
+</html>

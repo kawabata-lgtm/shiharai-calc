@@ -504,8 +504,26 @@
   const yen = n => n.toLocaleString("ja-JP");
 
   function parseAmtStr(v) {
-    const n = parseInt(String(v).replace(/[^0-9]/g, ""), 10);
+    // 全角数字（IME入力）も半角に正規化してから数字以外を除去する
+    const half = String(v).replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+    const n = parseInt(half.replace(/[^0-9]/g, ""), 10);
     return isNaN(n) ? 0 : n;
+  }
+
+  // 金額入力の共通バインド。
+  // 注意：input中に input.value を書き換えるとIME（全角数字）の変換が
+  // 強制確定されて入力不能になるため、整形（カンマ付与）はblur時のみ行う。
+  function bindAmountInput(inputEl, setValue, p) {
+    inputEl.addEventListener("input", () => {
+      setValue(parseAmtStr(inputEl.value));
+      renderPattern(p);
+    });
+    inputEl.addEventListener("blur", () => {
+      const v = parseAmtStr(inputEl.value);
+      setValue(v);
+      inputEl.value = v ? yen(v) : "";
+      renderPattern(p);
+    });
   }
 
   // ---- 計算 ----
@@ -629,16 +647,8 @@
     if (p.cardAmt) p.refs.cardAmt.value = yen(p.cardAmt);
 
     // events
-    p.refs.cash.addEventListener("input", () => {
-      p.cash = parseAmtStr(p.refs.cash.value);
-      p.refs.cash.value = p.cash ? yen(p.cash) : "";
-      renderPattern(p);
-    });
-    p.refs.cardAmt.addEventListener("input", () => {
-      p.cardAmt = parseAmtStr(p.refs.cardAmt.value);
-      p.refs.cardAmt.value = p.cardAmt ? yen(p.cardAmt) : "";
-      renderPattern(p);
-    });
+    bindAmountInput(p.refs.cash, v => { p.cash = v; }, p);
+    bindAmountInput(p.refs.cardAmt, v => { p.cardAmt = v; }, p);
     root.querySelectorAll(`input[name="${planName}"]`).forEach(r =>
       r.addEventListener("change", () => { p.plan = parseInt(r.value, 10); renderPattern(p); }));
     p.refs.comp.addEventListener("change", () => {

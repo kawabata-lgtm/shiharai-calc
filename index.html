@@ -278,6 +278,7 @@
   .fig-row .fig-val { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .fig-row .fig-val small { font-size: 0.7rem; font-weight: 500; color: var(--ink-soft); }
   .fig-row.keiyaku { background: transparent; border: none; padding-top: 2px; padding-bottom: 0; }
+  .fig-row.keiyaku + .fig-row.keiyaku { margin-top: 0; }
   .fig-row.keiyaku .fig-label { color: var(--ink-faint); font-weight: 500; }
   .fig-row.keiyaku .fig-val { font-size: 0.78rem; font-weight: 600; color: var(--ink-soft); }
 
@@ -441,7 +442,7 @@
       <h4>カード会社の実質年率・分割上限</h4>
       <p>分割払いの実質年率（％）と分割回数の上限です。各社の公表値を初期値にしていますが、目安のため実際の条件をご確認のうえ必要に応じて修正してください。変更はこの端末に保存されます。</p>
       <div class="rates" id="ratesList"></div>
-      <h4>信販（加盟店負担型）の換算条件</h4>
+      <h4>信販の換算条件</h4>
       <p>信販契約金額 ＝ 残額 × 旧手取り率 ÷（100％ − 保証金 − 分割手数料率×回数）で計算します。</p>
       <div class="rates" id="shinpanRates"></div>
       <button type="button" class="reset-btn" id="resetRates">初期値に戻す</button>
@@ -610,10 +611,11 @@
       </div>
 
       <div class="sec">
-        <div class="sec-title"><h2>信販会社（残額）</h2><span class="note">加盟店負担型・手数料なし</span></div>
+        <div class="sec-title"><h2>信販会社（残額）</h2><span class="note">残額を分割払い</span></div>
         <div>
           <div class="fig-row"><span class="fig-label">信販に回る残額</span><span class="fig-val f-zangaku">－</span></div>
-          <div class="fig-row keiyaku"><span class="fig-label">信販契約金額（加盟店負担型）</span><span class="fig-val f-keiyaku">－</span></div>
+          <div class="fig-row keiyaku"><span class="fig-label">手数料</span><span class="fig-val f-tesuryo">－</span></div>
+          <div class="fig-row keiyaku"><span class="fig-label">総額</span><span class="fig-val f-keiyaku">－</span></div>
         </div>
         <div class="row2">
           <div class="field">
@@ -639,7 +641,7 @@
       cash: q(".in-cash"), cardAmt: q(".in-card"),
       comp: q(".in-comp"), cardN: q(".in-cardn"), shinpanN: q(".in-shinpann"),
       cardHint: q(".card-hint"), overErr: q(".over-err"),
-      zangaku: q(".f-zangaku"), keiyaku: q(".f-keiyaku"), shinpanHint: q(".shinpan-hint"),
+      zangaku: q(".f-zangaku"), keiyaku: q(".f-keiyaku"), tesuryo: q(".f-tesuryo"), shinpanHint: q(".shinpan-hint"),
       segs: q(".r-segs"), sub: q(".r-sub"), body: q(".r-body"),
     };
 
@@ -706,9 +708,10 @@
     const shinpan = shinpanCalc(zangaku, p.shinpanN);
 
     p.refs.zangaku.innerHTML = zangaku > 0 ? `${yen(zangaku)}<small> 円</small>` : "－";
-    p.refs.keiyaku.innerHTML = shinpan ? `${yen(shinpan.keiyaku)}<small> 円</small>` : "－";
+    p.refs.tesuryo.innerHTML = shinpan ? `約 ${yen(shinpan.keiyaku - zangaku)}<small> 円</small>` : "－";
+    p.refs.keiyaku.innerHTML = shinpan ? `約 ${yen(shinpan.keiyaku)}<small> 円</small>` : "－";
     p.refs.shinpanHint.innerHTML = shinpan
-      ? `換算：残額 × ${shinpanParam("oldRate").toFixed(1)}％ ÷ ${(shinpan.torikeRate * 100).toFixed(1)}％（${p.shinpanN}回・加盟店負担型）`
+      ? `換算：残額 × ${shinpanParam("oldRate").toFixed(1)}％ ÷ ${(shinpan.torikeRate * 100).toFixed(1)}％（${p.shinpanN}回）`
       : "";
 
     if (over) {
@@ -762,7 +765,7 @@
       html += `<div class="mini-row"><span class="m-label">カード<span class="detail">${detail}</span></span><span class="m-val">${val}</span></div>`;
     }
     if (shinpan) {
-      html += `<div class="mini-row"><span class="m-label">信販<span class="detail">契約 ${yen(shinpan.keiyaku)}円・${p.shinpanN}回${shinpan.first !== shinpan.monthly ? `／初回のみ ${yen(shinpan.first)}円` : ""}</span></span><span class="m-val">${yen(shinpan.monthly)}円 ×${p.shinpanN}回</span></div>`;
+      html += `<div class="mini-row"><span class="m-label">信販<span class="detail">${p.shinpanN}回／手数料 約${yen(shinpan.keiyaku - zangaku)}円${shinpan.first !== shinpan.monthly ? `／初回のみ ${yen(shinpan.first)}円` : ""}</span></span><span class="m-val">約 ${yen(shinpan.monthly)}円 ×${p.shinpanN}回<span class="detail">総額 約${yen(shinpan.keiyaku)}円</span></span></div>`;
     }
     html += "</div>";
 

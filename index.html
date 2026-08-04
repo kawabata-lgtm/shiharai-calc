@@ -549,6 +549,7 @@
       <h4>信販の換算条件（顧客負担型）</h4>
       <p>契約金額 ＝ 残額 ＋ 顧客手数料（＝ 残額 × 1回あたり手数料率 × 回数）で計算します。ライフティ株式会社 加盟店基本契約書別紙（2026年7月9日付・ショッピングクレジット0.80％体系）の条件を初期値にしています。</p>
       <div class="rates" id="kokyakuRates"></div>
+      <div class="src-note" id="kokyakuTable"></div>
       <div class="src-note">
         <b>契約条件（参考・計算には使用しません）</b><br>
         取扱金額：原則 30,000円 〜 1,000,000円／分割回数：3・6・10・12・15・18・20・24・30・36・48回<br>
@@ -748,7 +749,7 @@
         <div class="over-err" hidden>現金とカードの合計がプラン金額を超えています。</div>
       </div>
 
-      <div class="sec">
+      <div class="sec shinpan-sec">
         <div class="sec-title"><h2>信販会社（残額）</h2><span class="note">残額を分割払い</span></div>
         <div>
           <div class="fig-row"><span class="fig-label">信販に回る残額</span><span class="fig-val f-zangaku">－</span></div>
@@ -762,7 +763,6 @@
           </div>
           <div></div>
         </div>
-        <div class="rate-hint shinpan-hint"></div>
       </div>
 
       <div class="result">
@@ -779,7 +779,7 @@
       cash: q(".in-cash"), cardAmt: q(".in-card"),
       comp: q(".in-comp"), cardN: q(".in-cardn"), shinpanN: q(".in-shinpann"),
       cardHint: q(".card-hint"), overErr: q(".over-err"),
-      zangaku: q(".f-zangaku"), keiyaku: q(".f-keiyaku"), tesuryo: q(".f-tesuryo"), shinpanHint: q(".shinpan-hint"),
+      zangaku: q(".f-zangaku"), keiyaku: q(".f-keiyaku"), tesuryo: q(".f-tesuryo"),
       segs: q(".r-segs"), sub: q(".r-sub"), body: q(".r-body"),
     };
 
@@ -866,18 +866,8 @@
     p.refs.zangaku.innerHTML = zangaku > 0 ? `${yen(zangaku)}<small> 円</small>` : "－";
     p.refs.tesuryo.innerHTML = shinpan ? `約 ${yen(shinpan.keiyaku - zangaku)}<small> 円</small>` : "－";
     p.refs.keiyaku.innerHTML = shinpan ? `約 ${yen(shinpan.keiyaku)}<small> 円</small>` : "－";
-    if (!shinpan) {
-      p.refs.shinpanHint.innerHTML = "";
-    } else if (kokyakuMode) {
-      const perTerm = kokyakuParam("kPerTerm");
-      // 実質年率は契約書別紙の公表値。手数料率を既定値から変えた場合は整合しないので出さない
-      const apr = perTerm === 0.80 && KOKYAKU_APR[p.shinpanN] ? `・実質年率 <b>${KOKYAKU_APR[p.shinpanN].toFixed(2)}％</b>` : "";
-      p.refs.shinpanHint.innerHTML =
-        `顧客手数料率 <b>${(shinpan.rate * 100).toFixed(2)}％</b>（${perTerm.toFixed(2)}％×${p.shinpanN}回）${apr}`;
-    } else {
-      // 加盟店負担型の換算式（自社の手取り率）は客前に出さない。式は料率設定パネル側に記載
-      p.refs.shinpanHint.innerHTML = "";
-    }
+    // 信販の料率（加盟店負担型の換算式・顧客負担型の手数料率と実質年率）は客前に出さない。
+    // 率は料率設定パネル（営業担当者用）側に記載しており、顧客には金額だけを見せる。
 
     if (over) {
       p.refs.segs.innerHTML = "";
@@ -1030,6 +1020,15 @@
         input.value = s.val.toFixed(2);
       }, s.name));
     });
+
+    // 別紙の料率表は営業担当者用のここにだけ置く（顧客に見える画面には率を出さない）
+    const perTerm = state.kokyaku.find(s => s.id === "kPerTerm").val;
+    $("kokyakuTable").innerHTML =
+      `<b>顧客手数料率・実質年率（別紙の公表値）</b><br>` +
+      KOKYAKU_COUNTS.map(n =>
+        `${n}回 ${(perTerm * n).toFixed(2)}％${perTerm === 0.80 ? `（年率${KOKYAKU_APR[n].toFixed(2)}％）` : ""}`
+      ).join(" ／ ") +
+      (perTerm === 0.80 ? "" : "<br>※1回あたりの手数料率を既定値（0.80％）から変更しているため、実質年率は表示していません。");
 
     const kList = $("kokyakuRates");
     kList.innerHTML = "";

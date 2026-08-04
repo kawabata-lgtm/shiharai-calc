@@ -73,6 +73,8 @@
   }
 
   * { box-sizing: border-box; }
+  /* display 指定のある要素にも hidden を効かせる（.wrap の display:flex が勝ってしまうため） */
+  [hidden] { display: none !important; }
   body {
     margin: 0;
     background: var(--paper);
@@ -213,6 +215,75 @@
     box-shadow: inset 0 0 0 1px var(--accent);
   }
   .plans label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* 負担方式の選択画面（営業担当者用・画面共有前に使う） */
+  .gate {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .gate[hidden] { display: none; }
+  .gate-card {
+    width: 100%;
+    max-width: 560px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .gate-chip {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--warn-ink);
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    border-radius: 6px;
+    padding: 3px 10px;
+  }
+  .gate-card h1 { font-size: 1.15rem; font-weight: 700; margin: 12px 0 0; }
+  .gate-lead { font-size: 0.82rem; color: var(--ink-soft); margin: 8px 0 20px; line-height: 1.7; }
+  .gate-lead b { color: var(--ink); font-weight: 700; }
+  .gate-btns { display: flex; flex-direction: column; gap: 10px; }
+  .gate-btns button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 14px 16px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .gate-btns button small {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--ink-faint);
+  }
+  .gate-btns button:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+  .mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    font-size: 0.82rem;
+  }
+  .mode-row b { font-weight: 700; }
 
   .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .field label {
@@ -404,6 +475,17 @@
     letter-spacing: 0.04em;
   }
   .rates .rate-head span:not(:first-child) { text-align: right; padding-right: 10px; }
+  .src-note {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    font-size: 0.72rem;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .src-note b { color: var(--ink); }
   .reset-btn {
     margin-top: 12px;
     padding: 8px 14px;
@@ -420,7 +502,20 @@
 <body>
 
 
-<div class="wrap">
+<!-- 方式の選択画面（営業担当者用）。画面共有を始める前にここで選び、以降の画面には方式を一切出さない -->
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <span class="gate-chip">営業担当者用</span>
+    <h1>信販の負担方式を選んでください</h1>
+    <p class="gate-lead">画面共有を始める<b>前</b>に選択してください。選択後のシミュレーター画面には、方式の表示・切替は出ません。</p>
+    <div class="gate-btns">
+      <button type="button" data-mode="kameiten">加盟店負担型<small>契約金額 ＝ 残額 × 旧手取り率 ÷ 手取り率</small></button>
+      <button type="button" data-mode="kokyaku">顧客負担型<small>契約金額 ＝ 残額 ＋ 顧客手数料（0.80％×回数）</small></button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
   <div class="topbar">
     <header>
       <h1>月々お支払いシミュレーター</h1>
@@ -439,12 +534,27 @@
   <details class="settings">
     <summary>料率設定（カード・信販）</summary>
     <div class="settings-body">
+      <h4>信販の負担方式</h4>
+      <p>いま計算に使っている方式です。選び直すと選択画面に戻ります（画面共有中は開かないでください）。</p>
+      <div class="mode-row">
+        <span>現在の方式：<b id="modeLabel">－</b></span>
+        <button type="button" class="reset-btn" id="changeMode" style="margin-top:0">方式を選び直す</button>
+      </div>
       <h4>カード会社の実質年率・分割上限</h4>
       <p>分割払いの実質年率（％）と分割回数の上限です。各社の公表値を初期値にしていますが、目安のため実際の条件をご確認のうえ必要に応じて修正してください。変更はこの端末に保存されます。</p>
       <div class="rates" id="ratesList"></div>
-      <h4>信販の換算条件</h4>
+      <h4>信販の換算条件（加盟店負担型）</h4>
       <p>信販契約金額 ＝ 残額 × 旧手取り率 ÷（100％ − 保証金 − 分割手数料率×回数）で計算します。</p>
       <div class="rates" id="shinpanRates"></div>
+      <h4>信販の換算条件（顧客負担型）</h4>
+      <p>契約金額 ＝ 残額 ＋ 顧客手数料（＝ 残額 × 1回あたり手数料率 × 回数）で計算します。ライフティ株式会社 加盟店基本契約書別紙（2026年7月9日付・ショッピングクレジット0.80％体系）の条件を初期値にしています。</p>
+      <div class="rates" id="kokyakuRates"></div>
+      <div class="src-note">
+        <b>契約条件（参考・計算には使用しません）</b><br>
+        取扱金額：原則 30,000円 〜 1,000,000円／分割回数：3・6・10・12・15・18・20・24・30・36・48回<br>
+        加盟店手数料 5.00％・事務委託手数料 0.00％・営業保証金 10.00％（2026年11月1日より30％に切替予定）<br>
+        解約手数料：立替金 × 0.80％ × 経過月数
+      </div>
       <button type="button" class="reset-btn" id="resetRates">初期値に戻す</button>
     </div>
   </details>
@@ -475,6 +585,14 @@
     { id: "perTerm",  name: "分割手数料率（1回あたり）", val: 0.80 },
     { id: "hoshokin", name: "営業保証金",               val: 5.0 },
   ];
+  // 顧客負担型（ライフティ株式会社 加盟店基本契約書別紙 2026-07-09付／ショッピングクレジット 0.80％体系）
+  // 契約金額は商品代金そのままで、顧客手数料（＝0.80％×回数）を上乗せする。
+  const KOKYAKU_COUNTS = [3, 6, 10, 12, 15, 18, 20, 24, 30, 36, 48];
+  // 実質年率は別紙の公表値（表示専用。手数料率を既定値から変えた場合は非表示にする）
+  const KOKYAKU_APR = { 3: 14.34, 6: 16.27, 10: 17.09, 12: 17.27, 15: 17.41, 18: 17.47, 20: 17.49, 24: 17.47, 30: 17.38, 36: 17.25, 48: 16.96 };
+  const DEFAULT_KOKYAKU = [
+    { id: "kPerTerm", name: "顧客手数料率（1回あたり）", val: 0.80 },
+  ];
   const STORE_KEY = "shiharai-calc-rates-v3";
   const MAX_PATTERNS = 3;
 
@@ -491,12 +609,14 @@
         maxN: typeof saved["n_" + c.id] === "number" ? saved["n_" + c.id] : c.maxN,
       })),
       shinpan: DEFAULT_SHINPAN.map(s => ({ ...s, val: typeof saved["s_" + s.id] === "number" ? saved["s_" + s.id] : s.val })),
+      kokyaku: DEFAULT_KOKYAKU.map(s => ({ ...s, val: typeof saved["k_" + s.id] === "number" ? saved["k_" + s.id] : s.val })),
     };
   }
   function saveStore() {
     const out = {};
     state.companies.forEach(c => { out["c_" + c.id] = c.apr; out["n_" + c.id] = c.maxN; });
     state.shinpan.forEach(s => { out["s_" + s.id] = s.val; });
+    state.kokyaku.forEach(s => { out["k_" + s.id] = s.val; });
     localStorage.setItem(STORE_KEY, JSON.stringify(out));
   }
   let state = buildState();
@@ -549,6 +669,24 @@
     const monthly = Math.floor(keiyaku / n);
     const first = keiyaku - monthly * (n - 1);
     return { keiyaku, monthly, first, n, torikeRate };
+  }
+  function kokyakuParam(id) { return state.kokyaku.find(s => s.id === id).val; }
+  // 信販（顧客負担型）：契約金額は残額そのまま、顧客手数料（0.80％×回数）を上乗せする
+  function kokyakuCalc(zangaku, n) {
+    if (zangaku <= 0) return null;
+    const rate = kokyakuParam("kPerTerm") * n / 100;
+    const tesuryo = Math.round(zangaku * rate);
+    const keiyaku = zangaku + tesuryo;
+    const monthly = Math.floor(keiyaku / n);
+    const first = keiyaku - monthly * (n - 1);
+    return { keiyaku, monthly, first, n, rate };
+  }
+  // 負担方式は営業担当者が選択画面で決める（画面共有中に見えないようアプリ全体で1つ）
+  const MODE_KEY = "shiharai-calc-mode";
+  let appMode = sessionStorage.getItem(MODE_KEY) === "kokyaku" ? "kokyaku" : "kameiten";
+  const isKokyaku = () => appMode === "kokyaku";
+  function calcShinpan(p, zangaku) {
+    return isKokyaku() ? kokyakuCalc(zangaku, p.shinpanN) : shinpanCalc(zangaku, p.shinpanN);
   }
 
   // ---- パターン ----
@@ -620,7 +758,7 @@
         <div class="row2">
           <div class="field">
             <label>支払回数</label>
-            <select class="in-shinpann">${SHINPAN_COUNTS.map(n => `<option value="${n}"${n === p.shinpanN ? " selected" : ""}>${n}回</option>`).join("")}</select>
+            <select class="in-shinpann"></select>
           </div>
           <div></div>
         </div>
@@ -664,6 +802,7 @@
 
     buildCompanyOptions(p);
     buildCardNOptions(p);
+    buildShinpanNOptions(p);
     return p;
   }
 
@@ -691,6 +830,22 @@
     if (!counts.includes(p.cardN)) p.cardN = Math.min(24, comp.maxN);
     p.refs.cardN.value = p.cardN;
   }
+  function buildShinpanNOptions(p) {
+    // 選べる回数は方式ごとに異なる（顧客負担型は契約書別紙の11区分・60回なし）
+    const counts = isKokyaku() ? KOKYAKU_COUNTS : SHINPAN_COUNTS;
+    p.refs.shinpanN.innerHTML = "";
+    counts.forEach(n => {
+      const o = document.createElement("option");
+      o.value = n;
+      o.textContent = n + "回";
+      p.refs.shinpanN.appendChild(o);
+    });
+    if (!counts.includes(p.shinpanN)) {
+      // 方式を切り替えても回数の体感が変わらないよう、いちばん近い回数に寄せる
+      p.shinpanN = counts.reduce((a, b) => Math.abs(b - p.shinpanN) < Math.abs(a - p.shinpanN) ? b : a);
+    }
+    p.refs.shinpanN.value = p.shinpanN;
+  }
 
   function renderPattern(p) {
     const comp = state.companies.find(c => c.id === p.compId) || state.companies[0];
@@ -705,14 +860,24 @@
 
     const zangaku = over ? 0 : p.plan - p.cash - p.cardAmt;
     const card = cardCalc(p.cardAmt, comp.apr, p.cardN);
-    const shinpan = shinpanCalc(zangaku, p.shinpanN);
+    const kokyakuMode = isKokyaku();
+    const shinpan = calcShinpan(p, zangaku);
 
     p.refs.zangaku.innerHTML = zangaku > 0 ? `${yen(zangaku)}<small> 円</small>` : "－";
     p.refs.tesuryo.innerHTML = shinpan ? `約 ${yen(shinpan.keiyaku - zangaku)}<small> 円</small>` : "－";
     p.refs.keiyaku.innerHTML = shinpan ? `約 ${yen(shinpan.keiyaku)}<small> 円</small>` : "－";
-    p.refs.shinpanHint.innerHTML = shinpan
-      ? `換算：残額 × ${shinpanParam("oldRate").toFixed(1)}％ ÷ ${(shinpan.torikeRate * 100).toFixed(1)}％（${p.shinpanN}回）`
-      : "";
+    if (!shinpan) {
+      p.refs.shinpanHint.innerHTML = "";
+    } else if (kokyakuMode) {
+      const perTerm = kokyakuParam("kPerTerm");
+      // 実質年率は契約書別紙の公表値。手数料率を既定値から変えた場合は整合しないので出さない
+      const apr = perTerm === 0.80 && KOKYAKU_APR[p.shinpanN] ? `・実質年率 <b>${KOKYAKU_APR[p.shinpanN].toFixed(2)}％</b>` : "";
+      p.refs.shinpanHint.innerHTML =
+        `顧客手数料率 <b>${(shinpan.rate * 100).toFixed(2)}％</b>（${perTerm.toFixed(2)}％×${p.shinpanN}回）${apr}`;
+    } else {
+      // 加盟店負担型の換算式（自社の手取り率）は客前に出さない。式は料率設定パネル側に記載
+      p.refs.shinpanHint.innerHTML = "";
+    }
 
     if (over) {
       p.refs.segs.innerHTML = "";
@@ -865,6 +1030,16 @@
         input.value = s.val.toFixed(2);
       }, s.name));
     });
+
+    const kList = $("kokyakuRates");
+    kList.innerHTML = "";
+    state.kokyaku.forEach(s => {
+      kList.appendChild(pctRow(s.name, s.val, input => {
+        const v = parseFloat(input.value);
+        if (!isNaN(v) && v >= 0 && v <= 100) { s.val = v; saveStore(); }
+        input.value = s.val.toFixed(2);
+      }, s.name));
+    });
   }
   buildSettingsUI();
 
@@ -876,7 +1051,29 @@
     renderAll();
   });
 
+  // ---- 負担方式の選択画面 ----
+  function setMode(mode) {
+    appMode = mode === "kokyaku" ? "kokyaku" : "kameiten";
+    sessionStorage.setItem(MODE_KEY, appMode);
+    $("modeLabel").textContent = isKokyaku() ? "顧客負担型" : "加盟店負担型";
+    $("gate").hidden = true;
+    $("app").hidden = false;
+    // 方式で選べる支払回数が変わるため、既存パターンの回数を組み直してから再計算する
+    patterns.forEach(buildShinpanNOptions);
+    renderAll();
+  }
+  function openGate() {
+    $("app").hidden = true;
+    $("gate").hidden = false;
+    document.querySelector(".settings").open = false;
+  }
+  document.querySelectorAll(".gate-btns button").forEach(b =>
+    b.addEventListener("click", () => setMode(b.dataset.mode)));
+  $("changeMode").addEventListener("click", openGate);
+
   addPattern(null);
+  // 同じタブでの再読み込みは選択済みの方式を引き継ぐ（客前でリロードしても選択画面に戻さない）
+  if (sessionStorage.getItem(MODE_KEY)) setMode(appMode);
 </script>
 
 </body>
